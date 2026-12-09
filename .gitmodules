@@ -4,3 +4,4 @@
 [submodule "third_party/MIMo"]
 	path = third_party/MIMo
 	url = git@github.com:tomas-gr/MIMo.git
+	branch = compat-fixes
