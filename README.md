@@ -10,7 +10,9 @@ codificación predictiva (*predictive coding*) e inferencia activa.
 RELAX/
 ├── environment.yml                  # conda environment (Python + all libraries)
 ├── third_party/
-│   └── PredictiveCoding/            # Bogacz-group PC library (git submodule, our fork)
+│   ├── PredictiveCoding/            # Bogacz-group PC library (git submodule, our fork)
+│   └── MIMo/                        # Multimodal Infant Model simulator (git submodule, our fork)
+├── mimo_bench/                      # benchmark of PC networks on MIMo's arm (docs/mimo_bench.md)
 ├── tutorial_free_energy_network/    # exercises from Bogacz's free-energy tutorial
 └── scripts/                         # helper scripts
 ```
@@ -25,7 +27,7 @@ cd RELAX
 ```
 
 If you already cloned without `--recurse-submodules`, `third_party/PredictiveCoding`
-will be empty. Fill it with:
+and `third_party/MIMo` will be empty. Fill it with:
 
 ```bash
 git submodule update --init

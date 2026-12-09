@@ -28,3 +28,8 @@ dependencies:
       # "editable" mode: Python imports it straight from third_party/, so any
       # change to its source is visible without reinstalling.
       - -e ./third_party/PredictiveCoding
+      # MIMo (Multimodal Infant Model) simulator, git submodule (our fork with
+      # compatibility fixes). Physics versions are pinned: mujoco 4.x breaks MIMo.
+      - mujoco==3.3.0
+      - gymnasium[mujoco]==1.2.3
+      - -e ./third_party/MIMo

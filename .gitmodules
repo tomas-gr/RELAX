@@ -1,3 +1,6 @@
 [submodule "third_party/PredictiveCoding"]
 	path = third_party/PredictiveCoding
 	url = git@github.com:tomas-gr/PredictiveCoding.git
+[submodule "third_party/MIMo"]
+	path = third_party/MIMo
+	url = git@github.com:tomas-gr/MIMo.git
