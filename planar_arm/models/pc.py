@@ -31,7 +31,7 @@ class PCModel(TorchModel):
 
     def reach(self, targets, q0, record):
         net = frozen_copy(self.net).train()
-        target = as_tensor(targets)
+        target = as_tensor(targets / self.scale)
         for layer in net.pcs:
             layer.set_is_sample_x(True)
         net(as_tensor(q0))  # latents start at their predictions for q0

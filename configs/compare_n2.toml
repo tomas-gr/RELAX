@@ -5,7 +5,7 @@ threads = 4
 
 [arm]
 n_joints = 2
-total_length = 2.0            # cm, equal segments
+total_length = 60.0           # cm: two segments of 30 cm
 
 [data]
 sampler = "uniform"

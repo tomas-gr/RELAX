@@ -55,8 +55,8 @@ threads = 4                   # hilos de torch (por defecto 1)
 
 [arm]
 n_joints = 2
-total_length = 2.0            # cm, segmentos iguales (por defecto 2.0)
-# lengths = [1.5, 0.5]        # alternativa: longitudes explícitas
+total_length = 60.0           # cm, segmentos iguales (por defecto 2.0)
+# lengths = [35.0, 25.0]      # alternativa: longitudes explícitas
 
 [data]
 sampler = "uniform"           # "uniform" o "limited" (por defecto "uniform")
@@ -115,6 +115,11 @@ mal escrito da `TypeError`.
 
 - **Unidades.** Las longitudes están en cm. Los ángulos están en radianes y son relativos:
   la articulación i gira respecto del segmento i−1. La base está en el origen.
+- **Escala.** Por dentro, los modelos trabajan con el brazo reescalado a longitud total 2:
+  dividen las puntas por `scale = sum(lengths) / 2`. Así, los errores y gradientes que ven,
+  y por lo tanto los buenos hiperparámetros, no dependen del tamaño del brazo. Las
+  predicciones, los errores, `tolerance` y `noise` siguen en cm. Con `total_length = 2`,
+  `scale` es 1 y no cambia nada.
 - **Entrada de las redes.** `input = "cos_sin"` entrega `[cos q, sin q]` (2N valores) y
   `input = "angles"` entrega q.
 - **Entrenamiento PC.** Usa `PCTrainer` con sus valores por defecto: en cada lote los
@@ -132,9 +137,10 @@ mal escrito da `TypeError`.
 ## Extender
 
 **Un modelo nuevo.** Se escribe una subclase de `Model` (`planar_arm/models/base.py`) con
-`fit`, `predict` y `reach`, y se registra en `MODELS`. Para una red de torch conviene partir
-de `TorchModel` (`torch_utils.py`), que ya trae el bucle de entrenamiento, la selección por
-validación, `predict` y `save`: alcanza con definir `train_batch` y `reach`. Ver `mlp.py`
+`fit`, `predict` y `reach`, y se registra en `MODELS`. Conviene dividir las puntas por
+`self.scale` antes de aprender (ver Convenciones). Para una red de torch conviene partir
+de `TorchModel` (`torch_utils.py`), que ya trae el bucle de entrenamiento con la escala, la
+selección por validación, `predict` y `save`: alcanza con definir `train_batch` y `reach`. Ver `mlp.py`
 como ejemplo corto.
 
 **Otra forma de muestrear posturas.** Se escribe `f(rng, n, n_joints, **opciones)` en

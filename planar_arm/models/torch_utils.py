@@ -94,7 +94,7 @@ class TorchModel(Model):
         return float(np.sqrt(np.mean(np.sum((self.predict(q) - tip) ** 2, axis=-1))))
 
     def fit(self, train, val):
-        loader = DataLoader(TensorDataset(as_tensor(train[0]), as_tensor(train[1])),
+        loader = DataLoader(TensorDataset(as_tensor(train[0]), as_tensor(train[1] / self.scale)),
                             batch_size=self.batch_size, shuffle=True,
                             generator=torch.Generator().manual_seed(self.seed))
         start = time.perf_counter()
@@ -118,7 +118,7 @@ class TorchModel(Model):
     def predict(self, q):
         self.net.eval()
         with torch.no_grad():
-            return self.net(as_tensor(q)).numpy().astype(float)
+            return self.net(as_tensor(q)).numpy().astype(float) * self.scale
 
     def save(self, path):
         torch.save(weights(self.net), path)

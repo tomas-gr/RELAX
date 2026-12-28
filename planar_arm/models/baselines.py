@@ -45,5 +45,6 @@ class ExactArm(Model):
         return tip(q, self.lengths)
 
     def reach(self, targets, q0, record):
-        target = as_tensor(targets)
-        return relax(q0, record, lambda q: output_energy(tip(q, self.lengths), target), self.reach_lr_q)
+        target = as_tensor(targets / self.scale)
+        return relax(q0, record, lambda q: output_energy(tip(q, self.lengths) / self.scale, target),
+                     self.reach_lr_q)

@@ -23,5 +23,5 @@ class MLPModel(TorchModel):
 
     def reach(self, targets, q0, record):
         net = frozen_copy(self.net).eval()
-        target = as_tensor(targets)
+        target = as_tensor(targets / self.scale)
         return relax(q0, record, lambda q: output_energy(net(q), target), self.reach_lr_q)

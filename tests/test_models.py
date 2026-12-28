@@ -67,6 +67,21 @@ class TestModels(unittest.TestCase):
         final = model.reach(self.targets, self.q0, [0, 2000])[-1]
         self.assertLess(np.linalg.norm(model.predict(final) - self.targets, axis=1).max(), 0.05)
 
+    def test_arm_size_does_not_matter(self):
+        big = [30.0, 30.0]
+        data = make_dataset({"n_train": 64, "n_val": 32, "n_test": 16}, big, seed=0)
+        targets, q0 = make_reach_problem({"n_targets": 5}, big, seed=1)
+        for kind in ("pc", "mlp", "exact"):
+            with self.subTest(kind):
+                small = tiny_model(kind)
+                large = build({"type": kind, **FAST.get(kind, {})}, big, seed=0)
+                small.fit(self.data["train"], self.data["val"])
+                large.fit(data["train"], data["val"])
+                np.testing.assert_allclose(large.predict(data["test"][0]),
+                                           30 * small.predict(self.data["test"][0]), rtol=1e-4, atol=1e-4)
+                np.testing.assert_allclose(large.reach(targets, q0, RECORD),
+                                           small.reach(self.targets, self.q0, RECORD), atol=1e-4)
+
     def test_angles_input(self):
         model = tiny_model("mlp", input="angles")
         self.assertEqual(model.net.layers[0].in_features, 2)
