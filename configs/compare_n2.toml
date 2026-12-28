@@ -1,0 +1,50 @@
+# PC against backprop and two references on the 2-joint arm.
+name = "compare_n2"
+seeds = [0, 1, 2]
+threads = 4
+
+[arm]
+n_joints = 2
+total_length = 2.0            # cm, equal segments
+
+[data]
+sampler = "uniform"
+n_train = 8000
+n_val = 1000
+n_test = 1000
+
+[reach]
+n_targets = 200
+starts = "random"
+record = [0, 100, 1000, 10000]
+
+[metrics]
+tolerance = 0.1               # cm
+forward = ["rmse", "median_error", "max_error"]
+reach = ["success", "median_error"]
+
+[goals]
+"forward.rmse" = { max = 0.01 }
+"reach.success@10000" = { min = 0.95 }
+
+[models.pc]
+type = "pc"
+hidden = 32
+T = 10
+lr_x = 0.05
+lr_w = 1e-3
+reach_lr_q = 0.05
+reach_lr_z = 0.05
+
+[models.mlp]
+type = "mlp"
+hidden = 32
+lr = 1e-3
+reach_lr_q = 0.05
+
+[models.nearest]
+type = "nearest"
+
+[models.exact]
+type = "exact"
+reach_lr_q = 0.05
