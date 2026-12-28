@@ -12,9 +12,24 @@ RELAX/
 ├── third_party/
 │   ├── PredictiveCoding/            # Bogacz-group PC library (git submodule, our fork)
 │   └── MIMo/                        # Multimodal Infant Model simulator (git submodule, our fork)
+├── planar_arm/                      # planar arm: kinematics, data, PC-01/PC-02, N-joint PC (docs/planar_arm.md)
 ├── mimo_bench/                      # benchmark of PC networks on MIMo's arm (docs/mimo_bench.md)
-├── tutorial_free_energy_network/    # exercises from Bogacz's free-energy tutorial
-└── scripts/                         # helper scripts
+├── notebooks/                       # planar arm notebooks (committed without outputs)
+├── docs/                            # experiment notes and tutorials
+├── tests/                           # unit tests: python -m unittest discover -s tests
+├── scripts/                         # helper scripts
+├── data/, runs/                     # datasets and experiment outputs (gitignored)
+└── .gitattributes, .gitconfig       # notebook output filter (see Setup, step 3)
+```
+
+Earlier work that is no longer part of the planar arm experiment (the PC-02D/PC-02E
+diagnostics, the MNIST and Fashion-MNIST bPC notebooks and the exercises from
+Bogacz's free-energy tutorial) was removed from the tree. It is still in the
+history under the tag `pre-cleanup`:
+
+```bash
+git checkout pre-cleanup -- tutorial_free_energy_network   # bring back a folder
+git switch --detach pre-cleanup                            # browse the old tree
 ```
 
 ## Setup
@@ -24,6 +39,7 @@ RELAX/
 ```bash
 git clone --recurse-submodules git@github.com:tomas-gr/RELAX.git
 cd RELAX
+git config include.path ../.gitconfig   # strip notebook outputs on commit (step 3)
 ```
 
 If you already cloned without `--recurse-submodules`, `third_party/PredictiveCoding`
@@ -60,6 +76,24 @@ After changing `environment.yml`, update the environment with:
 ```bash
 conda env update -f environment.yml --prune
 ```
+
+### 3. Enable the notebook output filter
+
+Notebooks are committed **without outputs** (they are large and change on every
+run). The `git config` line in step 1 enables the filter; it is needed once per
+clone, including clones made before this filter existed. From the RELAX root:
+
+```bash
+git config include.path ../.gitconfig
+```
+
+From then on git strips outputs and execution counts whenever a notebook is
+staged (`scripts/clear_notebook_outputs.py --stdin`, declared in `.gitattributes`
+and `.gitconfig`). The notebook on disk keeps its outputs, and `git status`/`git
+diff` only show changes to the code and text. Without this step, outputs get
+committed again.
+
+To also clear the outputs on disk: `python3 scripts/clear_notebook_outputs.py`.
 
 ## The predictive coding library (submodule)
 

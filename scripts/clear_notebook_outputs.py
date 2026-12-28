@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Clear all cell outputs and execution counts from Jupyter notebooks in the repo.
 
-Run this before pushing to keep diffs clean and avoid committing large/stale
-notebook outputs. No third-party dependencies required (pure stdlib).
+Notebook outputs are large and change on every run, so they are never committed.
+No third-party dependencies required (pure stdlib).
 
 Usage:
-    python3 scripts/clear_notebook_outputs.py
+    python3 scripts/clear_notebook_outputs.py           # clear every notebook on disk
+    python3 scripts/clear_notebook_outputs.py --stdin   # filter: notebook in, clean notebook out
+
+The --stdin mode is the git "clean" filter declared in .gitattributes/.gitconfig:
+git runs it whenever a notebook is staged, so commits never contain outputs while
+the notebook on disk keeps them. Enable it once per clone with
+    git config include.path ../.gitconfig
 """
 from __future__ import annotations
 
@@ -25,9 +31,11 @@ def find_notebooks(root: Path):
         yield path
 
 
-def clear_outputs(notebook_path: Path) -> bool:
-    """Clear outputs/execution_count in-place. Returns True if modified."""
-    original_text = notebook_path.read_text(encoding="utf-8")
+def clean_text(original_text: str) -> tuple[str, bool]:
+    """Return (notebook text without outputs, whether anything was removed).
+
+    Unchanged notebooks are returned byte for byte, so the filter never reformats them.
+    """
     notebook = json.loads(original_text)
 
     changed = False
@@ -45,14 +53,35 @@ def clear_outputs(notebook_path: Path) -> bool:
             changed = True
 
     if not changed:
-        return False
+        return original_text, False
+    return json.dumps(notebook, indent=1, ensure_ascii=False) + "\n", True
 
-    new_text = json.dumps(notebook, indent=1, ensure_ascii=False) + "\n"
-    notebook_path.write_text(new_text, encoding="utf-8")
-    return True
+
+def clear_outputs(notebook_path: Path) -> bool:
+    """Clear outputs/execution_count in-place. Returns True if modified."""
+    new_text, changed = clean_text(notebook_path.read_text(encoding="utf-8"))
+    if changed:
+        notebook_path.write_text(new_text, encoding="utf-8")
+    return changed
+
+
+def filter_stdin() -> int:
+    raw = sys.stdin.buffer.read()
+    try:
+        text, _ = clean_text(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        # Not valid JSON (e.g. unresolved merge conflict): pass it through untouched
+        # rather than losing content.
+        sys.stdout.buffer.write(raw)
+        return 0
+    sys.stdout.buffer.write(text.encode("utf-8"))
+    return 0
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--stdin"]:
+        return filter_stdin()
+
     notebooks = sorted(find_notebooks(REPO_ROOT))
     if not notebooks:
         print("No notebooks found.")

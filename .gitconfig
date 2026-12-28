@@ -1,0 +1,4 @@
+# Repository git settings. Enable once per clone (from the RELAX root) with:
+#     git config include.path ../.gitconfig
+[filter "strip-notebook-outputs"]
+	clean = python3 scripts/clear_notebook_outputs.py --stdin
