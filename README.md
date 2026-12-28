@@ -61,6 +61,23 @@ After changing `environment.yml`, update the environment with:
 conda env update -f environment.yml --prune
 ```
 
+### 3. Enable the notebook output filter
+
+Notebooks are committed **without outputs** (they are large and change on every
+run). Enable the filter once per clone, from the RELAX root:
+
+```bash
+git config include.path ../.gitconfig
+```
+
+From then on git strips outputs and execution counts whenever a notebook is
+staged (`scripts/clear_notebook_outputs.py --stdin`, declared in `.gitattributes`
+and `.gitconfig`). The notebook on disk keeps its outputs, and `git status`/`git
+diff` only show changes to the code and text. Without this step, outputs get
+committed again.
+
+To also clear the outputs on disk: `python3 scripts/clear_notebook_outputs.py`.
+
 ## The predictive coding library (submodule)
 
 `third_party/PredictiveCoding` is a **git submodule**: a separate git repository
