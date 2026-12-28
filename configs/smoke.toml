@@ -1,0 +1,41 @@
+# Tiny benchmark that finishes in seconds: checks that everything runs (used by the tests).
+name = "smoke"
+seeds = [0]
+
+[arm]
+n_joints = 2
+
+[data]
+n_train = 256
+n_val = 64
+n_test = 64
+
+[reach]
+n_targets = 16
+record = [0, 10, 50]
+
+[metrics]
+tolerance = 0.1
+forward = ["rmse", "median_error"]
+reach = ["success", "median_error"]
+
+[goals]
+"forward.rmse" = { max = 10.0 }
+
+[models.pc]
+type = "pc"
+epochs = 2
+T = 5
+
+[models.mlp]
+type = "mlp"
+epochs = 2
+
+[models.nearest]
+type = "nearest"
+
+[models.exact]
+type = "exact"
+
+[sweep]
+"models.pc.hidden" = [8, 16]
