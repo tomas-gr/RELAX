@@ -11,10 +11,12 @@ def features(q):
     return np.concatenate([np.cos(q), np.sin(q)], axis=-1)
 
 
-def nearest(queries, points):
-    """Index of the nearest point for each query (squared Euclidean distance)."""
-    distances = (queries ** 2).sum(1)[:, None] - 2 * queries @ points.T + (points ** 2).sum(1)[None, :]
-    return distances.argmin(axis=1)
+def nearest(queries, points, chunk=500):
+    """Index of the nearest point for each query (squared Euclidean distance), `chunk` queries at a
+    time so that memory stays small with large training sets."""
+    norms = (points ** 2).sum(1)
+    return np.concatenate([((q ** 2).sum(1)[:, None] - 2 * q @ points.T + norms).argmin(axis=1)
+                           for q in np.array_split(queries, max(1, -(-len(queries) // chunk)))])
 
 
 class Nearest(Model):
