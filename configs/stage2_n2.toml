@@ -6,7 +6,7 @@
 # inside the limited region, which both arms can reach (see "Comparar variantes" in docs/benchmark.md).
 # Changes from stage 1: PC reach steps normalised to each net's stiffness (reach_normalize), 100
 # epochs (the best epochs were often near 60), 30000 reach steps (wide nets converge slowly).
-# 4 variants x 3 seeds x (2 pc + 2 mlp) = 48 trainings; about 1 h with --jobs 6.
+# 4 variants x 3 seeds x (3 pc + 2 mlp) = 60 trainings; about 2.5 h with --jobs 6 (pc512 is most of it).
 name = "stage2_n2"
 seeds = [0, 1, 2]
 threads = 4
@@ -54,6 +54,15 @@ lr_w = 3e-4
 epochs = 100
 reach_normalize = true
 
+# Best PC forward model of stage 1 (0.067 cm), which failed to reach with fixed steps.
+[models.pc512]
+type = "pc"
+hidden = 512
+lr_x = 0.1
+lr_w = 3e-4
+epochs = 100
+reach_normalize = true
+
 # Best MLPs of stage 1.
 [models.mlp512]
 type = "mlp"
@@ -83,3 +92,5 @@ reach_lr_q = 0.8
 "models.pc32.reach_lr_z" = [1.0, 1.5]
 "models.pc128.reach_lr_q" = [1.0, 1.5]
 "models.pc128.reach_lr_z" = [1.0, 1.5]
+"models.pc512.reach_lr_q" = [1.0, 1.5]
+"models.pc512.reach_lr_z" = [1.0, 1.5]
