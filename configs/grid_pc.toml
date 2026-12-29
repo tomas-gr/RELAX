@@ -1,12 +1,12 @@
-# The hyperparameter grid of the old notebooks/planar_arm_grid_pc.ipynb (108 runs, a few hours on CPU).
-# Same data, seed and training as there, so its numbers can be compared with runs/planar_arm_grid.
+# Hyperparameter search for PC on the 100 cm, 2-joint arm: training (hidden, lr_x, T) and
+# reaching (reach_lr_q, reach_lr_z). 48 runs, but only 8 trainings: reach-only settings reuse them.
 name = "grid_pc"
-seeds = [42]
+seeds = [0]
 threads = 4
 
 [arm]
 n_joints = 2
-total_length = 2.0
+total_length = 100.0
 
 [data]
 n_train = 8000
@@ -20,18 +20,16 @@ record = [0, 100, 1000, 10000]
 
 [metrics]
 tolerance = 0.1
-forward = ["rmse"]
+forward = ["rmse", "median_error"]
 reach = ["success", "median_error"]
 
 [models.pc]
 type = "pc"
-keep_best = false             # the old grid kept the last epoch
 lr_w = 1e-3
-reach_lr_q = 0.05
-reach_lr_z = 0.05
 
 [sweep]
-"arm.n_joints" = [2, 3, 5]
-"models.pc.hidden" = [32, 64, 128, 512]
-"models.pc.lr_x" = [0.15, 0.1, 0.05]
-"models.pc.T" = [10, 30, 40]
+"models.pc.hidden" = [32, 128]
+"models.pc.lr_x" = [0.1, 0.05]
+"models.pc.T" = [10, 30]
+"models.pc.reach_lr_q" = [0.1, 0.2, 0.4]
+"models.pc.reach_lr_z" = [0.05, 0.2]

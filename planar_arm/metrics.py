@@ -1,8 +1,8 @@
 """Metrics and goals.
 
-A metric is `f(errors, tolerance) -> float`, where errors are tip distances in cm. The same
-functions serve the forward stage (test set) and the reach stage (targets, at each recorded
-step). To add one, write the function and register it in METRICS.
+A metric is `f(values, tolerance) -> float`. The values are tip distances in cm for the stages
+"forward" (test set) and "reach" (targets, at each recorded step), and free energies for
+"forward_energy" and "reach_energy". To add one, write the function and register it in METRICS.
 """
 import math
 
@@ -33,7 +33,15 @@ def success(errors, tolerance):
     return float(np.mean(errors <= tolerance))
 
 
-METRICS = {f.__name__: f for f in (rmse, mean_error, median_error, p90_error, max_error, success)}
+def mean(values, tolerance):
+    return float(np.mean(values))
+
+
+def median(values, tolerance):
+    return float(np.median(values))
+
+
+METRICS = {f.__name__: f for f in (rmse, mean_error, median_error, p90_error, max_error, success, mean, median)}
 
 
 def compute(stage, errors, names, tolerance, suffix=""):

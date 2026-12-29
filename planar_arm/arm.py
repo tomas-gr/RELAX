@@ -12,7 +12,18 @@ def lengths_from(arm_cfg):
     if "lengths" in arm_cfg:
         return [float(x) for x in arm_cfg["lengths"]]
     n = arm_cfg["n_joints"]
-    return [arm_cfg.get("total_length", 2.0) / n] * n
+    return [arm_cfg.get("total_length", 100.0) / n] * n
+
+
+def limits_from(arm_cfg):
+    """Joint limits from the [arm] config as a (n_joints, 2) array of [min, max] in radians,
+    or None for joints that turn freely."""
+    if "limits" not in arm_cfg:
+        return None
+    limits = np.asarray(arm_cfg["limits"], dtype=float)
+    if limits.shape != (len(lengths_from(arm_cfg)), 2) or (limits[:, 0] >= limits[:, 1]).any():
+        raise ValueError(f"limits must be one [min, max] pair per joint with min < max, got {arm_cfg['limits']}")
+    return limits
 
 
 def workspace(lengths):

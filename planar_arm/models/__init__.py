@@ -7,7 +7,7 @@ from .pc import PCModel
 MODELS = {"pc": PCModel, "mlp": MLPModel, "nearest": Nearest, "exact": ExactArm}
 
 
-def build(params, lengths, seed):
+def build(params, lengths, seed, limits=None):
     """Model from a [models.<name>] table: `type` picks the class, the rest are its keyword arguments."""
     params = dict(params)
-    return MODELS[params.pop("type")](lengths, seed=seed, **params)
+    return MODELS[params.pop("type")](lengths, seed=seed, limits=limits, **params)

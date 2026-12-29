@@ -19,7 +19,8 @@ def nearest(queries, points):
 
 class Nearest(Model):
     """Lookup table of the training set: predicts the tip of the closest training posture and
-    reaches by jumping to the training posture whose tip is closest to the target."""
+    reaches by jumping to the training posture whose tip is closest to the target (training
+    postures respect the joint limits)."""
 
     def fit(self, train, val):
         self.q, self.tip = train
@@ -30,21 +31,24 @@ class Nearest(Model):
 
     def reach(self, targets, q0, record):
         q = self.q[nearest(np.asarray(targets), self.tip)]
-        return np.stack([q0 if step == 0 else q for step in record]).astype(float)
+        return np.stack([q0 if step == 0 else q for step in record]).astype(float), None
 
 
 class ExactArm(Model):
     """The true kinematics: zero forward error, and reaching by gradient descent on the exact
     tip position. An upper bound for gradient-based reaching with the same step size."""
 
-    def __init__(self, lengths, seed=0, reach_lr_q=0.05):
-        super().__init__(lengths, seed)
+    def __init__(self, lengths, seed=0, limits=None, reach_lr_q=0.2):
+        super().__init__(lengths, seed, limits)
         self.reach_lr_q = reach_lr_q
 
     def predict(self, q):
         return tip(q, self.lengths)
 
+    def free_energy(self, q, tips):
+        return np.zeros(len(q))
+
     def reach(self, targets, q0, record):
         target = as_tensor(targets / self.scale)
         return relax(q0, record, lambda q: output_energy(tip(q, self.lengths) / self.scale, target),
-                     self.reach_lr_q)
+                     self.reach_lr_q, limits=self.limits)

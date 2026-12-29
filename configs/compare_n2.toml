@@ -5,7 +5,7 @@ threads = 4
 
 [arm]
 n_joints = 2
-total_length = 60.0           # cm: two segments of 30 cm
+total_length = 100.0          # cm: two segments of 50 cm
 
 [data]
 sampler = "uniform"
@@ -33,18 +33,18 @@ hidden = 32
 T = 10
 lr_x = 0.05
 lr_w = 1e-3
-reach_lr_q = 0.05
+reach_lr_q = 0.2
 reach_lr_z = 0.05
 
 [models.mlp]
 type = "mlp"
 hidden = 32
 lr = 1e-3
-reach_lr_q = 0.05
+reach_lr_q = 0.2
 
 [models.nearest]
 type = "nearest"
 
 [models.exact]
 type = "exact"
-reach_lr_q = 0.05
+reach_lr_q = 0.2

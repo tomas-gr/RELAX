@@ -13,14 +13,17 @@ n_test = 64
 [reach]
 n_targets = 16
 record = [0, 10, 50]
+curve_every = 10
 
 [metrics]
 tolerance = 0.1
 forward = ["rmse", "median_error"]
 reach = ["success", "median_error"]
+forward_energy = ["mean"]
+reach_energy = ["mean"]
 
 [goals]
-"forward.rmse" = { max = 10.0 }
+"forward.rmse" = { max = 100.0 }
 
 [models.pc]
 type = "pc"
@@ -39,3 +42,4 @@ type = "exact"
 
 [sweep]
 "models.pc.hidden" = [8, 16]
+"models.pc.reach_lr_q" = [0.2, 0.4]          # reach-only: each hidden size is trained once

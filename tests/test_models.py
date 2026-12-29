@@ -29,10 +29,18 @@ class TestModels(unittest.TestCase):
                 history = model.fit(self.data["train"], self.data["val"])
                 self.assertIsInstance(history, list)
                 self.assertEqual(model.predict(self.data["test"][0]).shape, (16, 2))
-                q = model.reach(self.targets, self.q0, RECORD)
+                q, energy = model.reach(self.targets, self.q0, RECORD)
                 self.assertEqual(q.shape, (len(RECORD), 5, 2))
                 self.assertTrue(np.isfinite(q).all())
                 np.testing.assert_allclose(q[0], self.q0, atol=1e-6)
+                free_energy = model.free_energy(*self.data["test"])
+                if kind == "nearest":
+                    self.assertIsNone(energy)
+                    self.assertIsNone(free_energy)
+                else:
+                    self.assertEqual(energy.shape, (len(RECORD), 5))
+                    self.assertTrue((energy >= 0).all())
+                    self.assertEqual(free_energy.shape, (16,))
 
     def test_reach_does_not_change_weights(self):
         for kind in ("pc", "mlp"):
@@ -41,7 +49,7 @@ class TestModels(unittest.TestCase):
                 model.fit(self.data["train"], self.data["val"])
                 before = weights(model.net)
                 prediction = model.predict(self.data["test"][0])
-                q = model.reach(self.targets, self.q0, RECORD)
+                q, _ = model.reach(self.targets, self.q0, RECORD)
                 self.assertFalse(np.allclose(q[-1], q[0]))
                 for key, value in weights(model.net).items():
                     torch.testing.assert_close(value, before[key])
@@ -61,11 +69,26 @@ class TestModels(unittest.TestCase):
         np.testing.assert_array_equal(a.predict(self.data["test"][0]), b.predict(self.data["test"][0]))
 
     def test_exact_arm_is_perfect_and_reaches(self):
-        model = tiny_model("exact", reach_lr_q=0.1)
+        model = tiny_model("exact", reach_lr_q=0.4)
         q, x = self.data["test"]
         np.testing.assert_allclose(model.predict(q), x, atol=1e-12)
-        final = model.reach(self.targets, self.q0, [0, 2000])[-1]
-        self.assertLess(np.linalg.norm(model.predict(final) - self.targets, axis=1).max(), 0.05)
+        q, energy = model.reach(self.targets, self.q0, [0, 2000])
+        self.assertLess(np.linalg.norm(model.predict(q[-1]) - self.targets, axis=1).max(), 0.05)
+        expected = 0.5 * np.sum((model.predict(q[0]) - self.targets) ** 2, axis=1) / model.scale ** 2
+        np.testing.assert_allclose(energy[0], expected, rtol=1e-5)
+        np.testing.assert_array_equal(model.free_energy(q[0], model.predict(q[0])), 0)
+
+    def test_free_energy(self):
+        q, tips = self.data["test"]
+        for kind in ("pc", "mlp"):
+            with self.subTest(kind):
+                model = tiny_model(kind)
+                model.fit(self.data["train"], self.data["val"])
+                feedforward = 0.5 * np.sum((model.predict(q) - tips) ** 2, axis=1) / model.scale ** 2
+                if kind == "mlp":
+                    np.testing.assert_allclose(model.free_energy(q, tips), feedforward, rtol=1e-4)
+                else:  # relaxing the latents can only lower the energy of the feedforward state
+                    self.assertTrue((model.free_energy(q, tips) <= feedforward + 1e-6).all())
 
     def test_arm_size_does_not_matter(self):
         big = [30.0, 30.0]
@@ -79,12 +102,48 @@ class TestModels(unittest.TestCase):
                 large.fit(data["train"], data["val"])
                 np.testing.assert_allclose(large.predict(data["test"][0]),
                                            30 * small.predict(self.data["test"][0]), rtol=1e-4, atol=1e-4)
-                np.testing.assert_allclose(large.reach(targets, q0, RECORD),
-                                           small.reach(self.targets, self.q0, RECORD), atol=1e-4)
+                for a, b in zip(large.reach(targets, q0, RECORD), small.reach(self.targets, self.q0, RECORD)):
+                    np.testing.assert_allclose(a, b, atol=1e-4)
+
+    def test_reach_respects_joint_limits(self):
+        limits = np.array([[0.0, 1.0], [0.2, 2.0]])
+        data = make_dataset({"n_train": 64, "n_val": 32, "n_test": 16}, LENGTHS, 0, limits)
+        q0 = np.full((5, 2), 0.5)
+        targets = np.array([[-1.5, 0.5]] * 5)  # behind the arm: outside what the limits allow
+        for kind in MODELS:
+            with self.subTest(kind):
+                model = build({"type": kind, **FAST.get(kind, {})}, LENGTHS, 0, limits)
+                model.fit(data["train"], data["val"])
+                q, _ = model.reach(targets, q0, [0, 50, 200])
+                self.assertTrue(((q >= limits[:, 0] - 1e-6) & (q <= limits[:, 1] + 1e-6)).all())
+        q, _ = build({"type": "exact"}, LENGTHS, 0, limits).reach(targets, q0, [0, 2000])
+        np.testing.assert_allclose(q[-1, :, 0], 1.0, atol=1e-6)  # the shoulder ends at its limit
 
     def test_angles_input(self):
         model = tiny_model("mlp", input="angles")
         self.assertEqual(model.net.layers[0].in_features, 2)
+
+    def test_activation(self):
+        for kind in ("pc", "mlp"):
+            with self.subTest(kind):
+                model = tiny_model(kind, activation="relu")
+                self.assertEqual(sum(isinstance(m, torch.nn.ReLU) for m in model.net.layers), 2)
+                self.assertFalse(any(isinstance(m, torch.nn.Tanh) for m in model.net.layers))
+                model.fit(self.data["train"], self.data["val"])
+                self.assertTrue(np.isfinite(model.reach(self.targets, self.q0, RECORD)[0]).all())
+        with self.assertRaises(KeyError):
+            tiny_model("mlp", activation="relux")
+
+    def test_weight_optimizer(self):
+        mlp, pc_model = tiny_model("mlp", optimizer="sgd"), tiny_model("pc", optimizer="sgd")
+        self.assertIsInstance(mlp.optimizer, torch.optim.SGD)
+        self.assertIs(pc_model.trainer._optimizer_p_fn, torch.optim.SGD)
+        for model in (mlp, pc_model):
+            before = weights(model.net)
+            model.fit(self.data["train"], self.data["val"])
+            self.assertFalse(all(torch.equal(v, before[k]) for k, v in weights(model.net).items()))
+        with self.assertRaises(KeyError):
+            tiny_model("pc", optimizer="adamw")
 
     def test_unknown_parameter_is_an_error(self):
         for kind in MODELS:

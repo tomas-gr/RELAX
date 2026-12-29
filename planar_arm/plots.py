@@ -58,11 +58,28 @@ def animate_reach(q, steps, lengths, target, path, fps=20):
     return path
 
 
-def learning_curves(ax, histories):
-    """Validation RMSE per epoch; histories maps a label to a model's fit() history."""
+LABELS = {"val_rmse": "validation RMSE (cm)", "train_rmse": "training RMSE (cm)",
+          "val_free_energy": "validation free energy", "reach": "tip error (cm)", "reach_energy": "energy"}
+
+
+def learning_curves(ax, histories, key="val_rmse"):
+    """A value per epoch (a key of the fit() history); histories maps a label to a history."""
     for label, history in histories.items():
-        ax.semilogy([row["epoch"] for row in history], [row["val_rmse"] for row in history], label=label)
-    ax.set(xlabel="epoch", ylabel="validation RMSE (cm)")
+        if history and key in history[0]:
+            ax.semilogy([row["epoch"] for row in history], [row[key] for row in history], label=label)
+    ax.set(xlabel="epoch", ylabel=LABELS.get(key, key))
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+
+
+def reach_curves(ax, saved, key="reach", stat=np.median):
+    """A statistic over the targets of the reach errors (key "reach") or energies ("reach_energy")
+    at every saved step; saved maps a label to a run's errors.npz."""
+    for label, run in saved.items():
+        steps = run["steps"] if "steps" in run.files else run["record"]
+        if key in run.files:
+            ax.semilogy(steps, stat(run[key], axis=1), label=label)
+    ax.set(xlabel="reach step", ylabel=f"{stat.__name__} {LABELS.get(key, key)}")
     ax.grid(alpha=0.3)
     ax.legend(fontsize=8)
 
@@ -71,7 +88,7 @@ def success_curves(ax, results, by="model", metric="reach.success"):
     """A reach metric at each recorded step: mean over seeds, shaded from min to max."""
     columns = [c for c in results.columns if c.startswith(metric + "@")]
     x = range(len(columns))
-    for label, group in results.groupby(by):
+    for label, group in results.groupby(by, dropna=False):  # NaN: sweep keys of other models
         label = " ".join(map(str, label)) if isinstance(label, tuple) else str(label)
         ax.plot(x, group[columns].mean(), "-o", label=label)
         ax.fill_between(x, group[columns].min(), group[columns].max(), alpha=0.2)
