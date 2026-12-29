@@ -91,8 +91,13 @@ def values_for(values, model):
             if not (key.startswith("models.") and key.split(".")[1] != model)}
 
 
+def label(value):
+    """A sweep value in a folder name: lists (like joint limits) as numbers joined by "_"."""
+    return "_".join(f"{x:g}" for x in np.ravel(value)) if isinstance(value, list) else str(value)
+
+
 def run_id(values, model, seed):
-    parts = [f"{key.split('.')[-1]}{value}" for key, value in values_for(values, model).items()]
+    parts = [f"{key.split('.')[-1]}{label(value)}" for key, value in values_for(values, model).items()]
     return "_".join(parts + [f"seed{seed}", model])
 
 

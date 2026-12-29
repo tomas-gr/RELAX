@@ -122,6 +122,9 @@ class TestSweepAndMetrics(unittest.TestCase):
         self.assertNotIn("sweep", point)
         self.assertEqual(bench.run_id(values, "pc", 0), "n_joints5_hidden16_seed0_pc")
         self.assertEqual(bench.run_id(values, "mlp", 1), "n_joints5_seed1_mlp")
+        limits = {"arm.limits": [[-1.5708, 1.5708], [0.1, 3.0416]]}
+        self.assertEqual(bench.run_id(limits, "pc", 0), "limits-1.5708_1.5708_0.1_3.0416_seed0_pc")
+        self.assertEqual(bench.run_id({"arm.limits": "none"}, "pc", 0), "limitsnone_seed0_pc")
 
     def test_metrics(self):
         errors = np.array([0.0, 0.05, 0.2, 0.4])

@@ -119,6 +119,17 @@ class TestModels(unittest.TestCase):
         q, _ = build({"type": "exact"}, LENGTHS, 0, limits).reach(targets, q0, [0, 2000])
         np.testing.assert_allclose(q[-1, :, 0], 1.0, atol=1e-6)  # the shoulder ends at its limit
 
+    def test_normalized_reach_is_stable_for_large_weights(self):
+        rises = {}
+        for normalize in (False, True):
+            model = tiny_model("pc", reach_lr_q=1.0, reach_lr_z=1.0, reach_normalize=normalize)
+            model.fit(self.data["train"], self.data["val"])
+            with torch.no_grad():
+                model.net.layers[0].weight.mul_(5)  # stiff first layer, as in wide trained nets
+            _, energy = model.reach(self.targets, self.q0, [0, 50, 200])
+            rises[normalize] = energy[-1].mean() > energy[0].mean()
+        self.assertEqual(rises, {False: True, True: False})
+
     def test_angles_input(self):
         model = tiny_model("mlp", input="angles")
         self.assertEqual(model.net.layers[0].in_features, 2)

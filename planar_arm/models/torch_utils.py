@@ -64,15 +64,15 @@ def frozen_copy(net):
 
 def relax(q0, record, energy, lr_q, latents=(), lr_z=0.0, limits=None):
     """SGD on the angles (and latents) for max(record) steps; energy(q) gives one value per sample.
-    With joint limits, every step is followed by clamping q to them (projected gradient descent).
+    lr_z is one rate for all latents or a list with one per latent. With joint limits, every step
+    is followed by clamping q to them (projected gradient descent).
 
     Returns q and the energy at the recorded steps, shapes (len(record), n, n_joints) and (len(record), n).
     """
     q = nn.Parameter(as_tensor(q0).clone())
     low, high = (None, None) if limits is None else as_tensor(limits).T
-    groups = [{"params": [q], "lr": lr_q}]
-    if latents:
-        groups.append({"params": list(latents), "lr": lr_z})
+    rates = lr_z if isinstance(lr_z, (list, tuple)) else [lr_z] * len(latents)
+    groups = [{"params": [q], "lr": lr_q}] + [{"params": [x], "lr": rate} for x, rate in zip(latents, rates)]
     optimizer = torch.optim.SGD(groups)
     record, last = set(record), max(record)
     saved_q, saved_energy = [], []

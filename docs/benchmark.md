@@ -99,11 +99,13 @@ threads = 4                   # hilos de torch (por defecto 1)
 n_joints = 2
 total_length = 100.0          # cm, segmentos iguales (por defecto 100.0)
 # lengths = [60.0, 40.0]      # alternativa: longitudes explícitas
-# limits = [[-1.5708, 1.5708], [0.1, 3.0416]]   # opcional: [mínimo, máximo] por articulación (rad)
+# limits = [[-1.5708, 1.5708], [0.1, 3.0416]]   # opcional: [mínimo, máximo] por articulación (rad); "none": libres
 
 [data]
 sampler = "uniform"           # "uniform" o "uniform_space" (por defecto "uniform")
 # pool = 1000000              # para "uniform_space": posturas candidatas (ver Muestreo)
+# test_sampler = "uniform_space"   # opcional: test fijo, ver Comparar variantes
+# test_limits = [[...], [...]]     # opcional: límites de las posturas de test
 n_train = 8000
 n_val = 1000
 n_test = 1000
@@ -112,6 +114,7 @@ noise = 0.0                   # desvío del ruido en las puntas de train y val (
 [reach]
 n_targets = 200
 targets = "uniform"           # muestreador de las posturas objetivo: "uniform" o "uniform_space"
+# limits = [[...], [...]]     # opcional: límites de las posturas objetivo y de inicio (por defecto, los del brazo)
 starts = "random"             # "random" (uniforme) o "zero"
 record = [0, 100, 1000, 10000]   # pasos registrados; se corren max(record) pasos
 curve_every = 200             # opcional: guarda error y energía cada 200 pasos (curvas)
@@ -159,7 +162,7 @@ mal escrito da `TypeError`.
 
 | `type` | Qué es | Alcance | Parámetros (valor por defecto) |
 |---|---|---|---|
-| `pc` | red PC: `layers` bloques Linear → PCLayer → `activation`, y una Linear de salida | relaja ángulos y latentes con los pesos fijos y el objetivo fijado en la salida | `hidden` 32, `layers` 2, `input` "cos_sin", `activation` "tanh", `epochs` 60, `batch_size` 128, `keep_best` true, `T` 10, `lr_x` 0.05, `lr_w` 1e-3, `optimizer` "adam", `reach_lr_q` 0.2, `reach_lr_z` 0.05 |
+| `pc` | red PC: `layers` bloques Linear → PCLayer → `activation`, y una Linear de salida | relaja ángulos y latentes con los pesos fijos y el objetivo fijado en la salida | `hidden` 32, `layers` 2, `input` "cos_sin", `activation` "tanh", `epochs` 60, `batch_size` 128, `keep_best` true, `T` 10, `lr_x` 0.05, `lr_w` 1e-3, `optimizer` "adam", `reach_lr_q` 0.2, `reach_lr_z` 0.05, `reach_normalize` false |
 | `mlp` | la misma red sin PCLayers, entrenada por backprop | descenso de gradiente sobre los ángulos a través de la red | `hidden` 32, `layers` 2, `input` "cos_sin", `activation` "tanh", `epochs` 60, `batch_size` 128, `keep_best` true, `lr` 1e-3, `optimizer` "adam", `reach_lr_q` 0.2 |
 | `nearest` | tabla del conjunto de entrenamiento | salta a la postura de train cuya punta está más cerca del objetivo | — |
 | `exact` | la cinemática verdadera (error directo cero) | descenso de gradiente sobre la cinemática exacta: cota superior del alcance por gradiente | `reach_lr_q` 0.2 |
@@ -219,8 +222,37 @@ mal escrito da `TypeError`.
   única solución por objetivo, en lugar de dos (codo arriba y codo abajo). Además evita el
   brazo estirado (`q2 = 0`), donde el jacobiano es singular y el descenso por gradiente es
   lento. Ver `configs/compare_n2_limits.toml`.
+- **Paso del alcance en PC.** En PC, q solo aparece en la energía de la primera capa,
+  `½‖x₁ − W₁·[cos q, sin q]‖²`, cuya curvatura en q es de hasta ‖W₁‖² (norma espectral).
+  El descenso por gradiente solo es estable con pasos menores que 2 / curvatura. Las redes
+  entrenadas más anchas tienen ‖W₁‖ más grande: en `sweep_n2`, ‖W₁‖ ≈ 2.3 con 32 neuronas y
+  5.0 con 256. Por eso un `reach_lr_q` fijo que anda con 32 neuronas hace diverger a las
+  de 128 o más: la energía sube en lugar de bajar.
+
+  Con `reach_normalize = true`, cada paso se divide por su curvatura: ‖W₁‖² para q y
+  1 + ‖W_{l+1}‖² para el latente l. Así `reach_lr_q` y `reach_lr_z` significan lo mismo
+  para cualquier ancho y son estables por debajo de 2; el mejor de `sweep_n2` con 32
+  neuronas equivale a 1. Las redes anchas igual convergen más lento, porque su energía está
+  peor condicionada: necesitan más pasos. El MLP no tiene este problema, porque sus ángulos
+  solo sienten el error de salida, cuya escala la fija el brazo.
 - **Alcance en lote.** Todos los objetivos alcanzan a la vez, en un lote. Como la energía es
   una suma por muestra, cada objetivo evoluciona como si estuviera solo.
+
+## Comparar variantes
+
+Para comparar entrenamientos distintos (otros datos, con o sin límites), todas las variantes
+tienen que rendir el mismo examen:
+- **`[data] test_sampler` y `test_limits`:** fijan la distribución del test. Con alguna de las
+  dos, el test sale de su propio flujo aleatorio, así que es idéntico en todas las variantes
+  con la misma semilla, aunque cambie el muestreador de entrenamiento o los límites.
+- **`[reach] limits`:** fija la región de los objetivos y de los inicios, en lugar de usar
+  los límites del brazo. Así un brazo libre y uno limitado reciben los mismos objetivos, y
+  todos son alcanzables por los dos. Los inicios se llevan después dentro de los límites de
+  cada brazo.
+
+Los límites se pueden barrer: `"arm.limits" = ["none", [[-1.5708, 1.5708], [0.1, 3.0416]]]`
+(TOML admite listas mixtas). En los nombres de carpeta, los límites aparecen como números
+unidos por `_`. Ver `configs/stage2_n2.toml`.
 
 ## Extender
 

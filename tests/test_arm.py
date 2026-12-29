@@ -41,6 +41,7 @@ class TestArm(unittest.TestCase):
 
     def test_limits(self):
         self.assertIsNone(limits_from({"n_joints": 2}))
+        self.assertIsNone(limits_from({"n_joints": 2, "limits": "none"}))
         np.testing.assert_array_equal(limits_from({"n_joints": 2, "limits": [[-1, 1], [0, 3]]}), [[-1, 1], [0, 3]])
         for bad in ([[-1, 1]], [[-1, 1], [3, 0]]):
             with self.assertRaises(ValueError):

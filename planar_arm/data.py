@@ -7,7 +7,7 @@ options.
 """
 import numpy as np
 
-from .arm import tip
+from .arm import as_limits, tip
 
 
 def uniform(rng, n, lengths, limits=None):
@@ -36,16 +36,28 @@ SAMPLERS = {"uniform": uniform, "uniform_space": uniform_space}
 
 
 def make_dataset(data_cfg, lengths, seed, limits=None):
-    """{"train", "val", "test"} -> (q, tip) numpy arrays. Noise is added to train and val tips only."""
+    """{"train", "val", "test"} -> (q, tip) numpy arrays. Noise is added to train and val tips only.
+
+    The test split can be fixed (`test_sampler`, with its default options, and `test_limits`): it
+    is then drawn from its own random stream, so that models trained on different data or with
+    different joint limits are tested on exactly the same postures.
+    """
     options = dict(data_cfg)
-    sampler = SAMPLERS[options.pop("sampler", "uniform")]
-    sizes = [(name, options.pop("n_" + name)) for name in ("train", "val", "test")]
+    name = options.pop("sampler", "uniform")
+    fixed_test = "test_sampler" in options or "test_limits" in options
+    test_name = options.pop("test_sampler", name)
+    test_limits = as_limits(options.pop("test_limits"), len(lengths)) if "test_limits" in options else limits
+    sizes = [(split, options.pop("n_" + split)) for split in ("train", "val", "test")]
     noise = options.pop("noise", 0.0)
     rng = np.random.default_rng(seed)
     splits = {}
-    for name, size in sizes:
-        q = sampler(rng, size, lengths, limits, **options)
-        splits[name] = (q, tip(q, lengths))
+    for split, size in sizes:
+        if split == "test" and fixed_test:
+            q = SAMPLERS[test_name](np.random.default_rng([seed, 1]), size, lengths, test_limits,
+                                    **(options if test_name == name else {}))
+        else:
+            q = SAMPLERS[name](rng, size, lengths, limits, **options)
+        splits[split] = (q, tip(q, lengths))
     if noise:
         for name in ("train", "val"):
             q, x = splits[name]
@@ -54,18 +66,21 @@ def make_dataset(data_cfg, lengths, seed, limits=None):
 
 
 def make_reach_problem(reach_cfg, lengths, seed, limits=None):
-    """Targets are tips of postures from a sampler without options, so they are reachable within
-    the limits. Starts are random or all zero (moved inside the limits)."""
+    """Targets are tips of postures from a sampler without options, drawn within `limits` of the
+    [reach] config (default: the arm's limits), so the same targets can be given to arms with
+    different limits. Starts are random within those limits or all zero, and then moved inside
+    the arm's limits."""
     rng = np.random.default_rng(seed)
     n = reach_cfg["n_targets"]
-    targets = tip(SAMPLERS[reach_cfg.get("targets", "uniform")](rng, n, lengths, limits), lengths)
+    postures = as_limits(reach_cfg["limits"], len(lengths)) if "limits" in reach_cfg else limits
+    targets = tip(SAMPLERS[reach_cfg.get("targets", "uniform")](rng, n, lengths, postures), lengths)
     starts = reach_cfg.get("starts", "random")
     if starts == "random":
-        q0 = uniform(rng, n, lengths, limits)
+        q0 = uniform(rng, n, lengths, postures)
     elif starts == "zero":
         q0 = np.zeros((n, len(lengths)))
-        if limits is not None:
-            q0 = np.clip(q0, limits[:, 0], limits[:, 1])
     else:
         raise ValueError(f"Unknown starts: {starts!r}")
+    if limits is not None:
+        q0 = np.clip(q0, limits[:, 0], limits[:, 1])
     return targets, q0

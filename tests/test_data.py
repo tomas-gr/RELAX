@@ -61,6 +61,25 @@ class TestData(unittest.TestCase):
         self.assertAlmostEqual((radius["uniform_space"] > 0.5).mean(), 0.75, delta=0.03)   # area share
         self.assertEqual(len(np.unique(radius["uniform_space"])), 4000)          # no repeated postures
 
+    def test_fixed_evaluation_sets(self):
+        limits = np.array([[0.0, 0.5], [-1.0, -0.5]])
+        inside = lambda q: ((q >= limits[:, 0]) & (q <= limits[:, 1])).all()
+        base = make_dataset(DATA, LENGTHS, seed=0)
+        cfg = {**DATA, "sampler": "uniform_space", "pool": 10_000, "test_sampler": "uniform",
+               "test_limits": limits.tolist()}
+        free = make_dataset(cfg, LENGTHS, seed=0)
+        limited = make_dataset(cfg, LENGTHS, seed=0, limits=limits)
+        self.assertTrue(inside(free["test"][0]) and inside(limited["test"][0]))
+        self.assertFalse(inside(free["train"][0]))
+        np.testing.assert_array_equal(free["test"][0], limited["test"][0])
+        self.assertFalse(np.array_equal(free["test"][0], base["test"][0]))
+        reach = {"n_targets": 20, "limits": limits.tolist()}
+        targets_free, q0_free = make_reach_problem(reach, LENGTHS, 1)
+        targets_limited, q0_limited = make_reach_problem(reach, LENGTHS, 1, np.array([[0.0, 0.2], [-1.0, 0.0]]))
+        np.testing.assert_array_equal(targets_free, targets_limited)
+        self.assertTrue(inside(q0_free))
+        self.assertTrue((q0_limited[:, 0] <= 0.2).all())  # starts moved inside the arm's own limits
+
     def test_unknown_option_is_an_error(self):
         with self.assertRaises(TypeError):
             make_dataset({**DATA, "nosie": 0.1}, LENGTHS, seed=0)
