@@ -1,0 +1,45 @@
+# Tiny benchmark that finishes in seconds: checks that everything runs (used by the tests).
+name = "smoke"
+seeds = [0]
+
+[arm]
+n_joints = 2
+
+[data]
+n_train = 256
+n_val = 64
+n_test = 64
+
+[reach]
+n_targets = 16
+record = [0, 10, 50]
+curve_every = 10
+
+[metrics]
+tolerance = 0.1
+forward = ["rmse", "median_error"]
+reach = ["success", "median_error"]
+forward_energy = ["mean"]
+reach_energy = ["mean"]
+
+[goals]
+"forward.rmse" = { max = 100.0 }
+
+[models.pc]
+type = "pc"
+epochs = 2
+T = 5
+
+[models.mlp]
+type = "mlp"
+epochs = 2
+
+[models.nearest]
+type = "nearest"
+
+[models.exact]
+type = "exact"
+
+[sweep]
+"models.pc.hidden" = [8, 16]
+"models.pc.reach_lr_q" = [0.2, 0.4]          # reach-only: each hidden size is trained once

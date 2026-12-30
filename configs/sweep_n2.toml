@@ -1,0 +1,58 @@
+# Stage 1 of the 2-joint search: hidden size and every learning rate, one seed, coarse
+# log-spaced grid. Reach rates are reach-only, so each network is trained once and reused
+# for all of them (runs/sweep_n2/trained/). About 6 h in one process, 1.5-2 h with --jobs 6:
+#   pc:  6 hidden x 4 lr_x x 3 lr_w = 72 trainings (~3 min each), x 9 reach settings
+#   mlp: 6 hidden x 3 lr = 18 trainings (~30 s each), x 3 reach settings
+# Stage 2: take the best few settings from results.csv and rerun them with seeds = [0, 1, 2]
+# and a finer grid around them.
+name = "sweep_n2"
+seeds = [0]
+threads = 4
+
+[arm]
+n_joints = 2
+total_length = 100.0
+
+[data]
+sampler = "uniform_space"     # tips spread evenly over the workspace
+n_train = 50000
+n_val = 5000
+n_test = 5000
+
+[reach]
+n_targets = 200
+targets = "uniform_space"
+starts = "random"
+record = [0, 100, 1000, 10000]
+curve_every = 200             # reach curves: error and energy every 200 steps
+
+[metrics]
+tolerance = 0.1
+forward = ["rmse", "median_error", "p90_error"]
+reach = ["success", "median_error", "p90_error"]
+forward_energy = ["mean"]
+reach_energy = ["mean", "median"]
+
+[models.pc]
+type = "pc"
+T = 10
+
+[models.mlp]
+type = "mlp"
+
+[models.nearest]
+type = "nearest"
+
+[models.exact]
+type = "exact"
+
+[sweep]
+"models.pc.hidden" = [16, 32, 64, 128, 256, 512]
+"models.pc.lr_x" = [0.01, 0.03, 0.1, 0.3]
+"models.pc.lr_w" = [3e-4, 1e-3, 3e-3]
+"models.pc.reach_lr_q" = [0.05, 0.2, 0.8]
+"models.pc.reach_lr_z" = [0.05, 0.2, 0.8]
+"models.mlp.hidden" = [16, 32, 64, 128, 256, 512]
+"models.mlp.lr" = [3e-4, 1e-3, 3e-3]
+"models.mlp.reach_lr_q" = [0.05, 0.2, 0.8]
+"models.exact.reach_lr_q" = [0.05, 0.2, 0.8]

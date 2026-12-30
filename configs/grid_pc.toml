@@ -1,0 +1,35 @@
+# Hyperparameter search for PC on the 100 cm, 2-joint arm: training (hidden, lr_x, T) and
+# reaching (reach_lr_q, reach_lr_z). 48 runs, but only 8 trainings: reach-only settings reuse them.
+name = "grid_pc"
+seeds = [0]
+threads = 4
+
+[arm]
+n_joints = 2
+total_length = 100.0
+
+[data]
+n_train = 8000
+n_val = 1000
+n_test = 1000
+
+[reach]
+n_targets = 200
+starts = "random"
+record = [0, 100, 1000, 10000]
+
+[metrics]
+tolerance = 0.1
+forward = ["rmse", "median_error"]
+reach = ["success", "median_error"]
+
+[models.pc]
+type = "pc"
+lr_w = 1e-3
+
+[sweep]
+"models.pc.hidden" = [32, 128]
+"models.pc.lr_x" = [0.1, 0.05]
+"models.pc.T" = [10, 30]
+"models.pc.reach_lr_q" = [0.1, 0.2, 0.4]
+"models.pc.reach_lr_z" = [0.05, 0.2]

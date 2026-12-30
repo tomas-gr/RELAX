@@ -1,0 +1,62 @@
+# First search with 3 joints: a coarse grid centred on the 2-joint optima, one seed, to see
+# whether the 2-joint settings carry over. With 3 joints every target has infinitely many
+# solutions, and angles drawn uniformly crowd the tips towards the base, so the training data
+# (uniform in angles or in space) is swept too. Test postures and targets are fixed, spread
+# evenly over the workspace, the same for both datasets. Joints turn freely.
+#   pc:  3 hidden x 2 lr_x x 2 lr_w x 2 datasets = 24 trainings, x 2 reach settings
+#   mlp: 2 hidden x 2 lr x 2 datasets = 8 trainings
+# About 1.5 h with --jobs 6 (the hidden-512 PC nets are most of it).
+name = "sweep_n3"
+seeds = [0]
+threads = 4
+
+[arm]
+n_joints = 3
+total_length = 100.0
+
+[data]
+n_train = 50000
+n_val = 5000
+n_test = 5000
+test_sampler = "uniform_space"
+
+[reach]
+n_targets = 200
+targets = "uniform_space"
+starts = "random"
+record = [0, 100, 1000, 10000, 30000]
+curve_every = 500
+
+[metrics]
+tolerance = 0.1
+forward = ["rmse", "median_error", "p90_error"]
+reach = ["success", "median_error", "p90_error"]
+forward_energy = ["mean"]
+reach_energy = ["mean", "median"]
+
+[models.pc]
+type = "pc"
+epochs = 100
+reach_normalize = true
+reach_lr_q = 1.0              # normalised; 1.0 and 1.5 were equivalent with 2 joints
+
+[models.mlp]
+type = "mlp"
+epochs = 100
+reach_lr_q = 0.8
+
+[models.nearest]
+type = "nearest"
+
+[models.exact]
+type = "exact"
+reach_lr_q = 0.8
+
+[sweep]
+"data.sampler" = ["uniform", "uniform_space"]
+"models.pc.hidden" = [32, 128, 512]
+"models.pc.lr_x" = [0.01, 0.1]
+"models.pc.lr_w" = [3e-4, 1e-3]
+"models.pc.reach_lr_z" = [0.5, 1.0]      # normalised; 1.5 was unstable for wide nets
+"models.mlp.hidden" = [128, 512]
+"models.mlp.lr" = [1e-4, 3e-4]
